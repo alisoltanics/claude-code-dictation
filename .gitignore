@@ -1,0 +1,5 @@
+# downloaded by fetch.sh
+/vendor/
+# build output
+__pycache__/
+*.vsix

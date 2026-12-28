@@ -1,0 +1,106 @@
+// Microphone (arecord) -> recognizer worker -> words. No VS Code here.
+const { spawn } = require("child_process");
+const fs = require("fs");
+const path = require("path");
+const zlib = require("zlib");
+const { Worker } = require("worker_threads");
+
+const join = words => words.map((w, i) => (i && !w.join ? " " : "") + w.text).join("");
+
+class Dictation {
+  constructor() {
+    this.loading = null;
+    this.mic = null;
+    this.handlers = {};
+    this.stopped = [];  // one callback for each "stop" sent to the recognizer, in order
+  }
+
+  // the model is loaded once and kept for the next dictations
+  load() {
+    return this.loading ||= new Promise((resolve, reject) => {
+      const file = name => fs.readFileSync(path.join(__dirname, name));
+      const relaxed = file("tinyasr-relaxed.wasm");
+      this.worker = new Worker(path.join(__dirname, "worker.js"));
+      this.worker.on("error", err => { this.loading = null; reject(err); this.handlers.error?.(err.message); });
+      this.worker.on("message", m => {
+        if (m.type === "ready") {
+          this.worker.postMessage({ type: "model", file: "fa.tzf", buf: zlib.gunzipSync(file("fa.tzf.gz")) });
+        } else if (m.type === "loaded") resolve();
+        else if (m.type === "events") this.events(m.ev);
+        else if (m.type === "stopped") this.stopped.shift()?.();
+        else if (m.type === "error") { this.loading = null; reject(new Error(m.text)); this.handlers.error?.(m.text); }
+      });
+      this.worker.postMessage({
+        type: "init", wasm: WebAssembly.validate(relaxed) ? relaxed : file("tinyasr.wasm"),
+        vad: zlib.gunzipSync(file("silero_vad.onnx.gz")), para: null, mt: null, threads: 1, helper: "",
+      });
+    });
+  }
+
+  events(events) {
+    for (const e of events) {
+      if (e.type === "commit" && e.words.length) this.handlers.words?.(join(e.words));
+      else if (e.type === "partial") this.handlers.partial?.(join([...e.open, ...e.tail]));
+    }
+  }
+
+  // handlers: words(text) final words, partial(text) still changing, level(0..1), error(message)
+  async start(handlers) {
+    this.handlers = handlers;
+    const early = [];  // what is said while the model loads is kept, not lost
+    let ready = false, rest = Buffer.alloc(0), complaint = "";
+    const feed = x => this.worker.postMessage({ type: "audio", x }, [x.buffer]);
+    const mic = this.mic = spawn("arecord", ["-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"]);
+    mic.stdout.on("data", data => {
+      const all = Buffer.concat([rest, data]), samples = all.length >> 1;
+      rest = all.subarray(samples * 2);
+      const x = new Float32Array(samples);
+      let sum = 0;
+      for (let i = 0; i < samples; i++) {
+        x[i] = all.readInt16LE(i * 2) / 32768;
+        sum += x[i] * x[i];
+      }
+      handlers.level?.(Math.min(1, Math.sqrt(Math.sqrt(sum / (samples || 1))) * 1.5));
+      ready ? feed(x) : early.push(x);
+    });
+    mic.stderr.on("data", data => complaint += data);
+    mic.on("error", err => handlers.error?.(err.message));
+    mic.on("close", () => { if (this.mic === mic) handlers.error?.(complaint.trim() || "arecord stopped"); });
+    this.ready = this.load().then(() => {
+      this.worker.postMessage({ type: "start", file: "fa.tzf", lang: "fa" });
+      early.splice(0).forEach(feed);
+      ready = true;
+    });
+    await this.ready;
+  }
+
+  // resolves once the last words have arrived
+  async stop() {
+    const mic = this.mic;
+    this.mic = null;
+    if (!mic) return;
+    await new Promise(resolve => { mic.once("close", resolve); mic.kill("SIGINT"); });
+    await this.ready.catch(() => {});
+    if (!this.loading) return;
+    await new Promise(resolve => {
+      this.stopped.push(resolve);
+      this.worker.postMessage({ type: "stop" });
+    });
+  }
+
+  // ends the current utterance and starts the next one while the microphone keeps running; done() is called
+  // once every word said before this has been delivered
+  cut(done) {
+    this.stopped.push(done);
+    this.worker.postMessage({ type: "stop" });
+    this.worker.postMessage({ type: "start", file: "fa.tzf", lang: "fa" });
+  }
+
+  dispose() {
+    this.mic?.kill();
+    this.mic = null;
+    this.worker?.terminate();
+  }
+}
+
+module.exports = { Dictation };

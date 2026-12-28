@@ -1,0 +1,45 @@
+{
+  "name": "voice-type-fa",
+  "displayName": "گفتار به چت Claude",
+  "description": "Persian dictation into the Claude Code chat input: recognized on this machine, proofread by Claude, sent only when you ask.",
+  "version": "0.7.2",
+  "publisher": "local",
+  "license": "GPL-3.0",
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./extension.js",
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "configuration": {
+      "title": "Voice typing",
+      "properties": {
+        "voiceType.stopPhrase": { "type": "string", "default": "", "description": "Saying this ends the recording and writes the text into the chat without sending it. Empty: only the button does." },
+        "voiceType.sendPhrase": { "type": "string", "default": "send, ارسال کن", "description": "Said as a sentence of its own, after a pause: sends what was said so far (after 3 seconds) and keeps listening. Comma-separated. Empty: never send." },
+        "voiceType.model": { "type": "string", "default": "haiku", "description": "Model that proofreads the dictated text." }
+      }
+    },
+    "viewsContainers": { "panel": [{ "id": "voiceType", "title": "گفتار", "icon": "$(mic)" }] },
+    "views": { "voiceType": [{ "type": "webview", "id": "voiceType.view", "name": "گفتار", "icon": "$(mic)" }] },
+    "commands": [
+      { "command": "voiceType.start", "title": "گفتار: شروع ضبط", "icon": "$(mic)" },
+      { "command": "voiceType.stop", "title": "گفتار: توقف ضبط", "icon": "$(debug-stop)" },
+      { "command": "voiceType.cancel", "title": "گفتار: انصراف" },
+      { "command": "voiceType.hold", "title": "گفتار: نفرست" }
+    ],
+    "menus": {
+      "view/title": [
+        { "command": "voiceType.start", "when": "view =~ /^claudeVSCodeSidebar/ && !voiceType.recording", "group": "navigation" },
+        { "command": "voiceType.stop", "when": "view =~ /^claudeVSCodeSidebar/ && voiceType.recording", "group": "navigation" }
+      ],
+      "editor/title": [
+        { "command": "voiceType.start", "when": "activeWebviewPanelId == claudeVSCodePanel && !voiceType.recording", "group": "navigation" },
+        { "command": "voiceType.stop", "when": "activeWebviewPanelId == claudeVSCodePanel && voiceType.recording", "group": "navigation" }
+      ]
+    },
+    "keybindings": [
+      { "command": "voiceType.hold", "key": "escape", "when": "voiceType.countdown" },
+      { "command": "voiceType.start", "key": "ctrl+alt+m", "when": "!voiceType.recording" },
+      { "command": "voiceType.stop", "key": "ctrl+alt+m", "when": "voiceType.recording" }
+    ]
+  }
+}
