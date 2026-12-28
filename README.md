@@ -114,13 +114,13 @@ The model loads on the first use. What you say during loading is kept.
 
 | You do | What happens |
 |---|---|
-| Pause, then say **send** on its own | What you said so far is proofread and **written** into the input, not sent. Listening continues. |
+| Say **send**, then pause | What you said so far is proofread and **written** into the input, not sent. Listening continues. |
 | Pause, then say **ارسال کن** on its own | The input is **sent** after a 3 second countdown, including what you just said and what was written before. Listening continues. |
 | Click **تموم شد** (or `Ctrl+Alt+M`) | The rest is proofread and **written** into the input, not sent. Recording stops. A message already counting down is still sent. |
 | Click **انصراف** | Recording stops and the words not yet processed are dropped. A message counting down is written but not sent. |
 | Click **نفرست** or press `Esc` during the countdown | The message is written but not sent, followed by anything you said after it. Recording stops. |
 
-Both phrases must be a sentence of their own. "send the report" stays part of your message. «ارسال کن» said alone sends what is already in the input, and does nothing when the input is empty.
+**ارسال کن** must stand on its own, after a pause or a comma, because it submits. The recognizer often drops «کن», so **ارسال** alone counts too, as do «ارسال کنه» and «ارسال کنید». **send** only has to be the last word before a pause, because it only writes. "send the report" stays part of your message. «ارسال کن» said alone sends what is already in the input, and does nothing when the input is empty.
 
 Nothing is sent, and the text stays in the input, when:
 
@@ -164,7 +164,7 @@ Add these to VS Code `settings.json` (or search "Voice typing" in Settings).
 
 | Setting | Default | Description |
 |---|---|---|
-| `voiceType.sendPhrase` | `ارسال کن` | Comma-separated phrases that submit. Empty: never send by voice. |
+| `voiceType.sendPhrase` | `ارسال کن, ارسال` | Comma-separated phrases that submit. Empty: never send by voice. |
 | `voiceType.writePhrase` | `send` | Comma-separated phrases that write into the input without sending. |
 | `voiceType.stopPhrase` | empty | Phrase that ends the recording and writes without sending. |
 | `voiceType.model` | `haiku` | Model that proofreads. Any name your `claude --model` accepts. |
@@ -250,7 +250,7 @@ microphone
 
 The recognizer is TinyASR's browser worker. `build.py` takes it from TinyASR's web page and adds a few lines so it runs under Node. The model is loaded once and reused.
 
-A spoken phrase counts when it is at the very end of what was heard, is a sentence of its own, and nothing new arrives for 1.2 seconds. The Persian model often writes a spoken "send" as «سن», «سند», «سنت» or "Sen", so those are accepted too.
+A spoken phrase counts when it is at the very end of what was heard and nothing new arrives for 1.2 seconds; a sending phrase must also start the text or follow punctuation. The Persian model writes a spoken "send" in many ways («سن», «سند», «سنت», "Sen", "sent", "Sand", "said"), so all of them are accepted.
 
 To take a piece without stopping the microphone, the extension ends the current utterance and starts the next one while `arecord` keeps running.
 
@@ -281,7 +281,7 @@ If you do not want this, set `voiceType.sendPhrase` to an empty string. Note tha
 
 - Persian only. Another language needs another TinyASR model and code changes.
 - Linux only. Remote SSH, containers, WSL, VS Code Insiders and VSCodium are untested.
-- Saying the Persian word «سن», «سند» or «سنت» alone after a pause counts as "send", so it is written into the input rather than kept as a word.
+- A sentence that ends with «سند», «سنت», «سن», "send", "sent", "sand" or "said" followed by a pause is taken as "send": the text is written into the input without that word. Nothing is submitted; type the word back if you meant it.
 - Recognition mistakes happen. Read the text before letting anything important be sent.
 
 Tested: the write and send phrases (including «ارسال کن» said alone), splitting by spoken "send" through the real recognizer with a recorded audio file in place of the microphone, the chat patch against the Claude Code 2.1.358 chat script, pasting the way VS Code does (both Enter settings, pending permission, ordinary paste), voice sending in a real chat with a live microphone, and a fresh download and build.

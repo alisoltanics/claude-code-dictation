@@ -8,7 +8,7 @@ const { View } = require("./view");
 const chat = require("./patch");
 
 const dictation = new Dictation();
-let item, view, clock, ending, hold, sendEnd, draftEnd, stopEnd, startedAt;
+let item, view, clock, ending, hold, sendEnd, draftEnd, draftAlone, stopEnd, startedAt;
 // held: something was left unsent, so nothing after it may be sent until the next recording
 let recording = false, canSend = false, cutting = false, held = false, pending = "", queue = Promise.resolve(), waiting = 0;
 // Ends every message sent by voice, so that Claude knows nobody read it before pressing Enter.
@@ -34,11 +34,11 @@ function claudeEnv() {
   return Object.fromEntries(list.map(v => [v.name, String(v.value)]));
 }
 
-// A phrase counts only at the very end of what was said. A write or send phrase must also be a sentence of its
-// own, so that "send the report" stays a request.
+// A phrase counts only at the very end of what was said. With ownSentence it must also be a sentence of its own:
+// required for sending, not for writing, which costs nothing if it was not meant.
 function phraseAtEnd(phrases, ownSentence) {
-  // the model is Persian: a spoken "send" comes out as «سن» or «سند»
-  const heardAs = [["send", "sen", "سند", "سِند", "سن", "سنت"], ["تموم", "تمام"]];
+  // the model is Persian: a spoken "send" comes out in many ways, all seen in real use
+  const heardAs = [["send", "sen", "sent", "sand", "said", "سند", "سِند", "سن", "سنت"], ["تموم", "تمام"], ["کن", "کنه", "کنید", "کنین", "کُن"]];
   const word = w => {
     const same = heardAs.find(group => group.includes(w.toLowerCase()));
     return same ? `(?:${same.join("|")})` : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -46,7 +46,7 @@ function phraseAtEnd(phrases, ownSentence) {
   const options = (phrases || "").split(/[,،]/).map(p => p.trim()).filter(Boolean)
     .map(p => p.split(/\s+/).map(word).join("[\\s\\p{P}]*"));
   if (!options.length) return null;
-  const before = ownSentence ? "(?<=^\\s*|[.!?؟…]\\s*)" : "(?<![\\p{L}\\p{M}])";
+  const before = ownSentence ? "(?<=^\\s*|[.!?؟…،,:؛]\\s*)" : "(?<![\\p{L}\\p{M}\\u200c])";  // not the end of a joined word
   return new RegExp(`${before}(?:${options.join("|")})[\\s\\p{P}]*$`, "iu");
 }
 function listenForPhrase(heard) {
@@ -67,7 +67,7 @@ function takePiece() {
     cutting = false;
     const send = !!sendEnd?.test(pending), end = send ? sendEnd : draftEnd;
     if (!end?.test(pending)) return view.update({ text: pending, partial: "" });  // it was not the phrase after all
-    const raw = pending.replace(end, "").trim();
+    const raw = pending.replace(end, "").replace(/[\s،,]+$/, "").trim();
     pending = "";
     view.update({ text: "", partial: "" });
     enqueue(raw, send);
@@ -154,7 +154,8 @@ async function start() {
   pending = "";
   held = false;
   sendEnd = phraseAtEnd(setting("sendPhrase"), true);
-  draftEnd = phraseAtEnd(setting("writePhrase"), true);
+  draftEnd = phraseAtEnd(setting("writePhrase"), false);
+  draftAlone = phraseAtEnd(setting("writePhrase"), true);  // for the button, which must not drop a real last word
   stopEnd = phraseAtEnd(setting("stopPhrase"), false);
   view.update({ text: "", partial: "", out: null, started: undefined, phrase: setting("stopPhrase"), sendPhrase: setting("sendPhrase"), writePhrase: setting("writePhrase"), canSend });
   show("loading");
@@ -186,7 +187,7 @@ async function endRecording() {
   view.update({ text: "", partial: "" });
   return rest;
 }
-const withoutPhrases = text => [stopEnd, draftEnd, sendEnd].reduce((s, end) => end ? s.replace(end, "").trim() : s, text);
+const withoutPhrases = text => [stopEnd, draftAlone, sendEnd].reduce((s, end) => end ? s.replace(end, "").trim() : s, text);
 // the button: what is left is written into the input, not sent
 async function stop() {
   if (!recording) return;
