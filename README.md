@@ -1,6 +1,6 @@
 # Persian voice typing for Claude Code in VS Code
 
-Press a microphone button, speak Persian, and your words appear in the Claude Code chat input, proofread. Say **send** (or «ارسال کن») and the message is submitted while the microphone keeps listening.
+Press a microphone button, speak Persian, and your words appear in the Claude Code chat input, proofread. Say **send** to write them into the input, or «ارسال کن» to submit the message, while the microphone keeps listening.
 
 Speech recognition runs entirely on your own machine. Only the recognized **text** goes to Claude, for proofreading.
 
@@ -29,7 +29,7 @@ Speech recognition runs entirely on your own machine. Only the recognized **text
 
 - Offline Persian speech-to-text with [TinyASR](https://github.com/dkaraush/tinyasr), live while you speak.
 - Claude proofreads the text before it reaches the input: fixes misheard words and punctuation, and follows spoken editing instructions such as «علامت سؤال بذار» (add a question mark).
-- Hands-free sending with a spoken phrase, with a 3 second countdown in which you can stop it.
+- Hands-free: one spoken phrase writes into the input, another submits, with a 3 second countdown in which you can stop it.
 - Messages sent by voice carry a 🎤 note asking Claude to confirm again before sensitive changes.
 - A panel at the bottom of VS Code with a level meter, the live text, what was corrected, and a short guide.
 - No npm packages and no build tools: plain JavaScript, packaged by one Python script.
@@ -114,12 +114,13 @@ The model loads on the first use. What you say during loading is kept.
 
 | You do | What happens |
 |---|---|
-| Pause, then say **send** or **ارسال کن** on its own | What you said so far is proofread, counted down for 3 seconds, then **sent**. Listening continues. |
+| Pause, then say **send** on its own | What you said so far is proofread and **written** into the input, not sent. Listening continues. |
+| Pause, then say **ارسال کن** on its own | The input is **sent** after a 3 second countdown, including what you just said and what was written before. Listening continues. |
 | Click **تموم شد** (or `Ctrl+Alt+M`) | The rest is proofread and **written** into the input, not sent. Recording stops. A message already counting down is still sent. |
 | Click **انصراف** | Recording stops and the words not yet processed are dropped. A message counting down is written but not sent. |
 | Click **نفرست** or press `Esc` during the countdown | The message is written but not sent, followed by anything you said after it. Recording stops. |
 
-The send phrase must be a sentence of its own. "send the report" stays part of your message.
+Both phrases must be a sentence of their own. "send the report" stays part of your message. «ارسال کن» said alone sends what is already in the input, and does nothing when the input is empty.
 
 Nothing is sent, and the text stays in the input, when:
 
@@ -163,7 +164,8 @@ Add these to VS Code `settings.json` (or search "Voice typing" in Settings).
 
 | Setting | Default | Description |
 |---|---|---|
-| `voiceType.sendPhrase` | `send, ارسال کن` | Comma-separated phrases that send. Empty: never send by voice. |
+| `voiceType.sendPhrase` | `ارسال کن` | Comma-separated phrases that submit. Empty: never send by voice. |
+| `voiceType.writePhrase` | `send` | Comma-separated phrases that write into the input without sending. |
 | `voiceType.stopPhrase` | empty | Phrase that ends the recording and writes without sending. |
 | `voiceType.model` | `haiku` | Model that proofreads. Any name your `claude --model` accepts. |
 
@@ -176,10 +178,10 @@ If you reach Claude through a proxy or gateway, or with an API key, put those va
 | No 🎤 button | Run **Developer: Reload Window**. Check `code --list-extensions \| grep voice`. |
 | Waveform stays flat | Run the `arecord` test above and choose the right input device in your system sound settings. |
 | "تصحیح نشد" (proofreading failed) | Run `claude -p --model haiku "hi"`. If it fails, set `voiceType.model` to a model that works for you, and see the note on environment variables above. |
-| Saying send only writes the text | Run **Developer: Reload Window** once. |
+| Saying «ارسال کن» only writes the text | Run **Developer: Reload Window** once. |
 | Stopped sending after a Claude Code update | The update replaced the patched file. Reload the window; the extension patches it again and asks for one more reload. Or run `node extension/patch.js`, then reload. |
 | "ارسال صوتی فعال نشد" | Claude Code changed its chat page and the patch no longer fits. Dictation still works; sending needs `extension/patch.js` to be updated. |
-| Send phrase not recognized | Pause a little longer before it, say it alone, and check the panel to see what was heard. You can add that spelling to `voiceType.sendPhrase`. |
+| A phrase is not recognized | Pause a little longer before it, say it alone, and check the panel to see what was heard. You can add that spelling to `voiceType.sendPhrase` or `voiceType.writePhrase`. |
 
 ## Update and uninstall
 
@@ -205,7 +207,7 @@ Then reload the window.
 
 | Piece | Role | License |
 |---|---|---|
-| [TinyASR](https://github.com/dkaraush/tinyasr) by dkaraush, the speech-to-text engine published for Telegram's on-device transcription ([live web demo](https://dkaraush.github.io/tinyasr/web/), [models on Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR)) | Turns speech into text. We use its WebAssembly build and the worker code from its web demo. | GPL-3.0-or-later |
+| [TinyASR](https://github.com/dkaraush/tinyasr) by dkaraush, a lightweight speech-to-text engine ([live web demo](https://dkaraush.github.io/tinyasr/web/), [models published under Telegram's account on Hugging Face](https://huggingface.co/TelegramMessenger/TinyASR)) | Turns speech into text. We use its WebAssembly build and the worker code from its web demo. | GPL-3.0-or-later |
 | TinyASR Persian model `fa.tzf` (about 36 MB) | The language model, trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)) | GPL-3.0-or-later |
 | [Silero VAD](https://github.com/snakers4/silero-vad) | Detects when someone is speaking | MIT |
 | `arecord` (ALSA) | Microphone capture: 16 kHz, mono, 16-bit | system package |
@@ -225,7 +227,7 @@ microphone
   -> arecord (raw 16 kHz audio)
   -> TinyASR in a worker thread (Silero VAD + Persian model)     all on your machine
   -> live text in the bottom panel
-  -> "send" phrase or the Done button
+  -> a spoken phrase ("send" or «ارسال کن») or the Done button
   -> claude -p (proofreading)                                    text only, over the network
   -> 3 second countdown (only when sending)
   -> clipboard paste into the Claude Code chat input
@@ -236,7 +238,7 @@ microphone
 
 | File | What it does |
 |---|---|
-| `extension/extension.js` | Commands, send and stop phrases, countdown, paste into the chat |
+| `extension/extension.js` | Commands, spoken phrases, countdown, paste into the chat |
 | `extension/dictation.js` | Runs `arecord` and the recognizer worker |
 | `extension/correct.js` | The proofreading prompt and the `claude -p` call |
 | `extension/patch.js` | Adds voice sending to the Claude Code chat page |
@@ -248,9 +250,9 @@ microphone
 
 The recognizer is TinyASR's browser worker. `build.py` takes it from TinyASR's web page and adds a few lines so it runs under Node. The model is loaded once and reused.
 
-A send phrase counts when it is at the very end of what was heard, is a sentence of its own, and nothing new arrives for 1.2 seconds. The Persian model often writes a spoken "send" as «سن», «سند» or "Sen", so those are accepted too.
+A spoken phrase counts when it is at the very end of what was heard, is a sentence of its own, and nothing new arrives for 1.2 seconds. The Persian model often writes a spoken "send" as «سن», «سند», «سنت» or "Sen", so those are accepted too.
 
-To send without stopping the microphone, the extension ends the current utterance and starts the next one while `arecord` keeps running.
+To take a piece without stopping the microphone, the extension ends the current utterance and starts the next one while `arecord` keeps running.
 
 ### Proofreading
 
@@ -279,12 +281,12 @@ If you do not want this, set `voiceType.sendPhrase` to an empty string. Note tha
 
 - Persian only. Another language needs another TinyASR model and code changes.
 - Linux only. Remote SSH, containers, WSL, VS Code Insiders and VSCodium are untested.
-- Saying the Persian word «سن» alone after a pause also starts the send countdown. Click **نفرست**.
+- Saying the Persian word «سن», «سند» or «سنت» alone after a pause counts as "send", so it is written into the input rather than kept as a word.
 - Recognition mistakes happen. Read the text before letting anything important be sent.
 
-Tested: splitting and sending by spoken "send" through the real recognizer with a recorded audio file in place of the microphone (including "Don't send" and "Cancel" during the countdown), the chat patch against a copy of the Claude Code 2.1.358 chat page (both Enter settings, pending permission, ordinary paste), and a fresh download and build.
+Tested: the write and send phrases (including «ارسال کن» said alone), splitting by spoken "send" through the real recognizer with a recorded audio file in place of the microphone, the chat patch against the Claude Code 2.1.358 chat script, pasting the way VS Code does (both Enter settings, pending permission, ordinary paste), voice sending in a real chat with a live microphone, and a fresh download and build.
 
-Not yet tested: «ارسال کن» spoken by a real voice, the default `haiku` proofreader, and installation on a second computer.
+Not yet tested: how reliably «ارسال کن» is recognized from a real voice, the default `haiku` proofreader, and installation on a second computer.
 
 ## License and credits
 

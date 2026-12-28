@@ -39,9 +39,10 @@ main { flex: 1; overflow-y: auto; padding: 12px 20px 16px; }
 .out .text { font-size: 14px; }
 .out-head { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--vscode-descriptionForeground); }
 .out[data-phase=correcting] .text { animation: blink 1.4s ease-in-out infinite; }
-.guide { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 32px; padding: 7px 20px 8px; font-size: 12px; line-height: 1.8;
+.guide { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 3px 14px; padding: 6px 20px 8px; font-size: 12px; line-height: 1.8;
   color: var(--vscode-descriptionForeground); border-top: 1px solid var(--vscode-widget-border, #8883); }
-.way { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.guide[hidden] { display: none; }
+.keys { display: flex; align-items: center; gap: 6px; }
 .key { min-width: 30px; padding: 0 10px; text-align: center; font-weight: 700; color: var(--vscode-foreground); border: 1px solid var(--vscode-widget-border, #8886);
   border-bottom-width: 2px; border-radius: 6px; background: var(--vscode-toolbar-hoverBackground, #8882); }
 .does { color: var(--vscode-descriptionForeground); }
@@ -116,19 +117,29 @@ function renderOut() {
     return node;
   }));
 }
-// what can be said or pressed, and what each does
+// what can be said or pressed, and what each does: the keys on one side, the effect on the other
 function guide() {
   const make = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
-  const keys = phrases => (phrases || "").split(/[,،]/).map(p => p.trim()).filter(Boolean)
-    .flatMap((p, i) => i ? [make("does", "یا"), make("key", p)] : [make("key", p)]);
-  const row = (...parts) => { const node = make("way", ""); node.append(...parts); return node; };
+  const list = phrases => (phrases || "").split(/[,،]/).map(p => p.trim()).filter(Boolean);
   const rows = [];
-  if (keys(view.sendPhrase).length) {
-    rows.push(row(make("does", "بعد از یه مکث بگید"), ...keys(view.sendPhrase), make("does", "همون تیکه ارسال می‌شه و گوش دادن ادامه داره")));
+  const row = (keys, does) => {
+    const group = make("keys", "");
+    group.append(...keys.flatMap((key, i) => i ? [make("does", "یا"), make("key", key)] : [make("key", key)]));
+    rows.push(group, make("does", does));
+  };
+  const send = list(view.sendPhrase), write = list(view.writePhrase), stop = list(view.phrase);
+  if (write.length) row(write, "بعد از یه مکث، تنها بگید: فقط تو کادر چت نوشته می‌شه، ارسال نمی‌شه و ضبط ادامه داره.");
+  if (send.length) {
+    row(send, view.canSend === false
+      ? "ارسال صوتی هنوز فعال نیست؛ یه بار «Developer: Reload Window» بزنید."
+      : "بعد از یه مکث، تنها بگید: بعد از ۳ ثانیه ارسال می‌شه و ضبط ادامه داره.");
   }
-  if (keys(view.phrase).length) rows.push(row(make("does", "بگید"), ...keys(view.phrase), make("does", "فقط نوشته می‌شه و ضبط قطع می‌شه")));
-  rows.push(row(make("key", "تموم شد"), make("does", "می‌نویسه تو کادر، بدون ارسال")), row(make("key", "Esc"), make("does", "انصراف")));
+  if (stop.length) row(stop, "بگید: ضبط تموم می‌شه و متن فقط تو کادر نوشته می‌شه.");
+  row(["تموم شد"], "ضبط تموم می‌شه و بقیه‌ی متن فقط تو کادر نوشته می‌شه.");
+  if (send.length) row(["نفرست", "Esc"], "فقط وقت شمارش: متن نوشته می‌شه ولی ارسال نمی‌شه.");
   $("guide").replaceChildren(...rows);
+  // while a message is on its way, the room belongs to it and to its stop button
+  $("guide").hidden = ["correcting", "countdown"].includes(view.out?.phase);
 }
 function render() {
   const { state, text, partial } = view, recording = state === "loading" || state === "listening";

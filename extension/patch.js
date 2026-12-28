@@ -27,15 +27,21 @@ function inChat(secret) {
   document.addEventListener("paste", event => {
     const text = event.clipboardData?.getData("text/plain") ?? "";
     if (!text.endsWith(secret)) return;
+    const input = inputOf(event.target);
+    if (!input) return;  // somewhere else: an ordinary paste, so nothing is lost
     event.preventDefault();
     event.stopImmediatePropagation();
-    document.execCommand("insertText", false, text.slice(0, -secret.length));
-    const input = inputOf(event.target);
-    if (!input) return;
+    // only the voice note, nothing said: it goes out with what is in the input, or not at all
+    if (text.trimStart().startsWith("🎤") && (!input.textContent.trim() || input.hasAttribute("aria-description"))) return;
+    // later, not now: VS Code pastes with execCommand("paste"), and the browser refuses an execCommand inside another
     setTimeout(() => {
-      press(input, false);
-      setTimeout(() => press(input, true), 250);  // for "Ctrl+Enter to send"; does nothing once the input is empty
-    }, 250);
+      input.focus();
+      document.execCommand("insertText", false, text.slice(0, -secret.length));
+      setTimeout(() => {
+        press(input, false);
+        setTimeout(() => press(input, true), 250);  // for "Ctrl+Enter to send"; does nothing once the input is empty
+      }, 250);
+    }, 0);
   }, true);
 }
 

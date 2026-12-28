@@ -1,5 +1,6 @@
-// A microphone button that puts what you say into the Claude Code chat input, proofread. Saying a send phrase
-// submits what was said so far and keeps listening; the button ends the recording and only writes the rest.
+// A microphone button that puts what you say into the Claude Code chat input, proofread. Saying the write phrase
+// puts what was said so far into the input; saying the send phrase submits it. Both keep listening. The button
+// ends the recording and only writes the rest.
 const vscode = require("vscode");
 const { Dictation } = require("./dictation");
 const { correct } = require("./correct");
@@ -7,7 +8,7 @@ const { View } = require("./view");
 const chat = require("./patch");
 
 const dictation = new Dictation();
-let item, view, clock, ending, hold, sendEnd, writeEnd, startedAt;
+let item, view, clock, ending, hold, sendEnd, draftEnd, stopEnd, startedAt;
 // held: something was left unsent, so nothing after it may be sent until the next recording
 let recording = false, canSend = false, cutting = false, held = false, pending = "", queue = Promise.resolve(), waiting = 0;
 // Ends every message sent by voice, so that Claude knows nobody read it before pressing Enter.
@@ -33,11 +34,11 @@ function claudeEnv() {
   return Object.fromEntries(list.map(v => [v.name, String(v.value)]));
 }
 
-// A phrase counts only at the very end of what was said. A send phrase must also be a sentence of its own, so
-// that "send the report" stays a request.
+// A phrase counts only at the very end of what was said. A write or send phrase must also be a sentence of its
+// own, so that "send the report" stays a request.
 function phraseAtEnd(phrases, ownSentence) {
   // the model is Persian: a spoken "send" comes out as «سن» or «سند»
-  const heardAs = [["send", "sen", "سند", "سِند", "سن"], ["تموم", "تمام"]];
+  const heardAs = [["send", "sen", "سند", "سِند", "سن", "سنت"], ["تموم", "تمام"]];
   const word = w => {
     const same = heardAs.find(group => group.includes(w.toLowerCase()));
     return same ? `(?:${same.join("|")})` : w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -49,31 +50,33 @@ function phraseAtEnd(phrases, ownSentence) {
   return new RegExp(`${before}(?:${options.join("|")})[\\s\\p{P}]*$`, "iu");
 }
 function listenForPhrase(heard) {
-  if (recording && !cutting && (sendEnd?.test(heard) || writeEnd?.test(heard))) {
-    ending ||= setTimeout(sendEnd?.test(heard) ? sendSoFar : stop, 1200);
+  const piece = sendEnd?.test(heard) || draftEnd?.test(heard);
+  if (recording && !cutting && (piece || stopEnd?.test(heard))) {
+    ending ||= setTimeout(piece ? takePiece : stop, 1200);
   } else {
     clearTimeout(ending);
     ending = null;
   }
 }
 
-// What was said up to the send phrase becomes a message; the microphone stays on for the next one.
-function sendSoFar() {
+// What was said up to a write or send phrase goes to the input; the microphone stays on for the next piece.
+function takePiece() {
   ending = null;
   cutting = true;
   dictation.cut(() => {  // the recognizer has delivered every word of this message
     cutting = false;
-    if (!sendEnd.test(pending)) return view.update({ text: pending, partial: "" });  // it was not the phrase after all
-    const raw = pending.replace(sendEnd, "").trim();
+    const send = !!sendEnd?.test(pending), end = send ? sendEnd : draftEnd;
+    if (!end?.test(pending)) return view.update({ text: pending, partial: "" });  // it was not the phrase after all
+    const raw = pending.replace(end, "").trim();
     pending = "";
     view.update({ text: "", partial: "" });
-    enqueue(raw, true);
+    enqueue(raw, send);
   });
 }
 
 // messages are proofread and written one at a time, in the order they were said
 function enqueue(raw, send) {
-  if (!raw) return queue;
+  if (!raw && !send) return queue;  // a send phrase alone still submits what is in the input
   waiting++;
   queue = queue.then(() => deliver(raw, send))
     .catch(err => vscode.window.showErrorMessage(`گفتار: ${err.message}`))
@@ -81,25 +84,30 @@ function enqueue(raw, send) {
   return queue;
 }
 async function deliver(raw, send) {
-  view.update({ out: { phase: "correcting", text: raw } });
-  let text = raw, proofread = false;
-  try {
-    text = await correct(raw, { model: setting("model"), env: claudeEnv() });
-    proofread = true;
-  } catch (err) {
-    vscode.window.showWarningMessage(`گفتار: تصحیح نشد و متن خام نوشته شد (${err.message})`);
+  let text = raw, proofread = !raw;
+  if (raw) {
+    view.update({ out: { phase: "correcting", text: raw } });
+    try {
+      text = await correct(raw, { model: setting("model"), env: claudeEnv() });
+      proofread = true;
+    } catch (err) {
+      vscode.window.showWarningMessage(`گفتار: تصحیح نشد و متن خام نوشته شد (${err.message})`);
+    }
   }
+  const shown = text || "متنی که تو کادر چته", said = raw || shown;
   if (send && !canSend) vscode.window.showWarningMessage("گفتار: برای ارسال صوتی یه بار «Developer: Reload Window» بزنید.");
   // unproofread text is written but never sent
-  const sent = send && !held && canSend && proofread && await countdown(text, raw);
+  const sent = send && !held && canSend && proofread && await countdown(shown, said);
   // text left unsent in the input would go out with the next message, so listening ends here
   let rest = "";
   if (send && !sent) {
     held = true;
     rest = withoutPhrases(await endRecording());
   }
-  view.update({ out: { phase: sent ? "sent" : "written", text, raw } });
-  await paste(sent ? `${text}\n${SENT_BY_VOICE}${chat.token()}` : text);
+  view.update({ out: { phase: sent ? "sent" : "written", text: shown, raw: said } });
+  // the space keeps the next piece apart from this one
+  if (sent) await paste(`${text}\n${SENT_BY_VOICE}${chat.token()}`);
+  else if (text) await paste(`${text} `);
   enqueue(rest, false);  // what was said meanwhile is written after it, not lost
 }
 
@@ -146,8 +154,9 @@ async function start() {
   pending = "";
   held = false;
   sendEnd = phraseAtEnd(setting("sendPhrase"), true);
-  writeEnd = phraseAtEnd(setting("stopPhrase"), false);
-  view.update({ text: "", partial: "", out: null, started: undefined, phrase: setting("stopPhrase"), sendPhrase: setting("sendPhrase") });
+  draftEnd = phraseAtEnd(setting("writePhrase"), true);
+  stopEnd = phraseAtEnd(setting("stopPhrase"), false);
+  view.update({ text: "", partial: "", out: null, started: undefined, phrase: setting("stopPhrase"), sendPhrase: setting("sendPhrase"), writePhrase: setting("writePhrase"), canSend });
   show("loading");
   await view.reveal();
   try {
@@ -177,7 +186,7 @@ async function endRecording() {
   view.update({ text: "", partial: "" });
   return rest;
 }
-const withoutPhrases = text => [writeEnd, sendEnd].reduce((s, end) => end ? s.replace(end, "").trim() : s, text);
+const withoutPhrases = text => [stopEnd, draftEnd, sendEnd].reduce((s, end) => end ? s.replace(end, "").trim() : s, text);
 // the button: what is left is written into the input, not sent
 async function stop() {
   if (!recording) return;
