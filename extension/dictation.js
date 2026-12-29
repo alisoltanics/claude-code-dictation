@@ -26,6 +26,13 @@ function recorder(platform, chosen, exists = fs.existsSync) {
   return { command: chosen || places.find(exists) || command, args };
 }
 
+// On Windows the program on PATH may only be a launcher (Chocolatey and Scoop make those): ending it alone leaves
+// the real recorder running, with the microphone and the pipe, so the whole process tree is ended.
+function endRecorder(child, platform = process.platform) {
+  if (platform !== "win32" || !child.pid) return child.kill("SIGINT");
+  spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => child.kill());
+}
+
 class Dictation {
   constructor() {
     this.loading = null;
@@ -70,7 +77,7 @@ class Dictation {
     let ready = false, rest = Buffer.alloc(0), complaint = "";
     const feed = x => this.worker.postMessage({ type: "audio", x }, [x.buffer]);
     const { command, args } = recorder(process.platform, recorderPath);
-    const mic = this.mic = spawn(command, args);
+    const mic = this.mic = spawn(command, args, { windowsHide: true });
     mic.stdout.on("data", data => {
       const all = Buffer.concat([rest, data]), samples = all.length >> 1;
       rest = all.subarray(samples * 2);
@@ -100,7 +107,7 @@ class Dictation {
     const mic = this.mic;
     this.mic = null;
     if (!mic) return;
-    await new Promise(resolve => { mic.once("close", resolve); mic.kill("SIGINT"); });
+    await new Promise(resolve => { mic.once("close", resolve); endRecorder(mic); });
     await this.ready.catch(() => {});
     if (!this.loading) return;
     await new Promise(resolve => {
@@ -118,10 +125,10 @@ class Dictation {
   }
 
   dispose() {
-    this.mic?.kill();
+    if (this.mic) endRecorder(this.mic);
     this.mic = null;
     this.worker?.terminate();
   }
 }
 
-module.exports = { Dictation, recorder, installHint };
+module.exports = { Dictation, recorder, installHint, endRecorder };

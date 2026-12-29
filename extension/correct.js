@@ -29,7 +29,7 @@ function correct(raw, { model, env }) {
     "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"];
   return new Promise((resolve, reject) => {
     const child = execFile(claudeCommand(), args,
-      { cwd: os.tmpdir(), env: { ...process.env, ...env }, timeout: 30000 }, (error, stdout) => {
+      { cwd: os.tmpdir(), env: { ...process.env, ...env }, timeout: 30000, windowsHide: true }, (error, stdout) => {
         const text = stdout.replace(/<\/?dictation>/g, "").trim();
         if (error) reject(new Error(error.killed ? "timed out" : text.slice(0, 200) || `claude exited with ${error.code}`));
         // a reply that is much longer or shorter than what was said is an answer, not a correction

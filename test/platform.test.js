@@ -2,7 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
-const { recorder, installHint } = require("../extension/dictation");
+const { spawn } = require("child_process");
+const { once } = require("events");
+const { recorder, installHint, endRecorder } = require("../extension/dictation");
 const { claudeCommand } = require("../extension/correct");
 
 const none = () => false;
@@ -48,4 +50,12 @@ test("the claude CLI is found in the native install folder, as claude.exe on Win
   assert.strictEqual(claudeCommand("linux", home, only(unix)), unix);
   assert.strictEqual(claudeCommand("win32", home, only(windows)), windows);
   assert.strictEqual(claudeCommand("darwin", home, none), "claude");
+});
+
+// cmd stands for the launchers that Chocolatey and Scoop put on PATH: the recorder is its child
+test("stopping also ends a recorder started through a launcher", { skip: process.platform !== "win32", timeout: 15000 }, async () => {
+  const launcher = spawn("cmd", ["/c", "node", "-e", "setInterval(() => process.stdout.write('x'), 100)"]);
+  await once(launcher.stdout, "data");
+  endRecorder(launcher);
+  await once(launcher, "close");  // never comes while the recorder still holds the pipe
 });
