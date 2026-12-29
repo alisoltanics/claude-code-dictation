@@ -1,12 +1,26 @@
-"""Pack the VS Code extension: ./fetch.sh && python3 build.py  ->  voice-type-fa.vsix"""
+"""Download what is needed and pack the VS Code extension:  python3 build.py  ->  voice-type-fa.vsix
+python3 build.py --unpatch  takes voice sending out of the Claude Code chat again."""
+import hashlib
 import json
 import re
+import sys
+import time
+import urllib.request
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VENDOR = ROOT / "vendor"
-ASSETS = ("web/tinyasr.wasm", "web/tinyasr-relaxed.wasm", "models/fa.tzf.gz", "models/silero_vad.onnx.gz")
+# the speech engine and Persian model of TinyASR, pinned to one commit and checked by SHA-256
+TINYASR = "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/"
+FILES = {
+    "web/index.html": "ed6e450e398b54a6d4623009594462b55dc7c5877a68630feaeb83892aff1929",
+    "web/tinyasr.wasm": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
+    "web/tinyasr-relaxed.wasm": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d",
+    "models/fa.tzf.gz": "aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514",
+    "models/silero_vad.onnx.gz": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+}
+ASSETS = [name for name in FILES if name != "web/index.html"]  # the page only provides the worker code
 # runs TinyASR's browser worker under Node's worker_threads
 SHIM = """const { parentPort } = require("worker_threads");
 globalThis.self = globalThis;
@@ -19,6 +33,45 @@ TYPES = '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.open
         ("wasm", "application/wasm"), ("gz", "application/gzip"))) + "</Types>"
 
 
+def download(name):
+    for attempt in (1, 2, 3):
+        try:
+            with urllib.request.urlopen(TINYASR + name, timeout=60) as response:
+                return response.read()
+        except OSError as error:
+            if attempt == 3:
+                raise SystemExit(f"could not download {name}: {error}")
+            time.sleep(2)
+
+
+def fetch():
+    """Get the files that are not in vendor/ yet."""
+    for name, digest in FILES.items():
+        target = VENDOR / name
+        if target.is_file():
+            continue
+        print(f"downloading {name}", flush=True)
+        data = download(name)
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise SystemExit(f"{name}: the download does not match its checksum")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        part = target.with_name(target.name + ".part")
+        part.write_bytes(data)
+        part.replace(target)
+
+
+def unpatch(home=None):
+    """Cut the voice-send block out of every installed Claude Code chat script, and drop its secret."""
+    home = home or Path.home()
+    for script in (home / ".vscode/extensions").glob("anthropic.claude-code-*/webview/index.js"):
+        data = script.read_bytes()
+        at = data.find(b"\n/* voice-send */")
+        if at >= 0:
+            script.write_bytes(data[:at])
+            print(f"voice sending removed from {script}")
+    (home / ".config/voice-type-fa/token").unlink(missing_ok=True)
+
+
 def worker_source():
     """The recognizer worker is inlined in TinyASR's web page; the extension needs it as a file."""
     page = (VENDOR / "web/index.html").read_text(encoding="utf-8")
@@ -29,9 +82,9 @@ def worker_source():
 
 
 def main():
-    missing = [name for name in ("web/index.html", *ASSETS) if not (VENDOR / name).is_file()]
-    if missing:
-        raise SystemExit(f"missing in vendor/: {', '.join(missing)}. Run ./fetch.sh first.")
+    if "--unpatch" in sys.argv[1:]:
+        return unpatch()
+    fetch()
     package = json.loads((ROOT / "extension/package.json").read_text(encoding="utf-8"))
     manifest = f"""<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">

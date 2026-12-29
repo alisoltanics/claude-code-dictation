@@ -1,4 +1,4 @@
-// Microphone (arecord) -> recognizer worker -> words. No VS Code here.
+// Microphone (arecord, or sox on macOS and Windows) -> recognizer worker -> words. No VS Code here.
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
@@ -6,6 +6,25 @@ const zlib = require("zlib");
 const { Worker } = require("worker_threads");
 
 const join = words => words.map((w, i) => (i && !w.join ? " " : "") + w.text).join("");
+
+// Only the recorder differs between systems. Each one writes raw 16 kHz mono 16-bit sound of the default
+// microphone to its output. "places" are where it may be installed without being on PATH.
+const SOX_OUTPUT = ["-t", "raw", "-b", "16", "-e", "signed-integer", "-r", "16000", "-c", "1", "-"];
+const RECORDERS = {
+  linux: { command: "arecord", args: ["-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"], places: [],
+    hint: "نصبش کنید: sudo apt install alsa-utils" },
+  darwin: { command: "sox", args: ["-q", "--buffer", "3200", "-d", ...SOX_OUTPUT],
+    places: ["/opt/homebrew/bin/sox", "/usr/local/bin/sox"], hint: "نصبش کنید: brew install sox" },
+  win32: { command: "sox", args: ["-q", "--buffer", "3200", "-t", "waveaudio", "default", ...SOX_OUTPUT],
+    places: ["C:\\Program Files (x86)\\sox-14-4-2\\sox.exe", "C:\\Program Files\\sox-14-4-2\\sox.exe"],
+    hint: "نصبش کنید (winget install ChrisBagwell.SoX) و VS Code رو دوباره باز کنید، یا مسیرش رو تو voiceType.recorderPath بذارید" },
+};
+const recorderOf = platform => RECORDERS[platform] || RECORDERS.linux;
+const installHint = platform => recorderOf(platform).hint;
+function recorder(platform, chosen, exists = fs.existsSync) {
+  const { command, args, places } = recorderOf(platform);
+  return { command: chosen || places.find(exists) || command, args };
+}
 
 class Dictation {
   constructor() {
@@ -45,12 +64,13 @@ class Dictation {
   }
 
   // handlers: words(text) final words, partial(text) still changing, level(0..1), error(message)
-  async start(handlers) {
+  async start(handlers, recorderPath) {
     this.handlers = handlers;
     const early = [];  // what is said while the model loads is kept, not lost
     let ready = false, rest = Buffer.alloc(0), complaint = "";
     const feed = x => this.worker.postMessage({ type: "audio", x }, [x.buffer]);
-    const mic = this.mic = spawn("arecord", ["-q", "-t", "raw", "-f", "S16_LE", "-r", "16000", "-c", "1"]);
+    const { command, args } = recorder(process.platform, recorderPath);
+    const mic = this.mic = spawn(command, args);
     mic.stdout.on("data", data => {
       const all = Buffer.concat([rest, data]), samples = all.length >> 1;
       rest = all.subarray(samples * 2);
@@ -64,8 +84,9 @@ class Dictation {
       ready ? feed(x) : early.push(x);
     });
     mic.stderr.on("data", data => complaint += data);
-    mic.on("error", err => handlers.error?.(err.message));
-    mic.on("close", () => { if (this.mic === mic) handlers.error?.(complaint.trim() || "arecord stopped"); });
+    mic.on("error", err => handlers.error?.(err.code === "ENOENT"
+      ? `برنامه‌ی ضبط «${command}» پیدا نشد. ${installHint(process.platform)}` : err.message));
+    mic.on("close", () => { if (this.mic === mic) handlers.error?.(complaint.trim() || `${command} stopped`); });
     this.ready = this.load().then(() => {
       this.worker.postMessage({ type: "start", file: "fa.tzf", lang: "fa" });
       early.splice(0).forEach(feed);
@@ -103,4 +124,4 @@ class Dictation {
   }
 }
 
-module.exports = { Dictation };
+module.exports = { Dictation, recorder, installHint };

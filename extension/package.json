@@ -2,7 +2,7 @@
   "name": "voice-type-fa",
   "displayName": "گفتار به چت Claude",
   "description": "Persian dictation into the Claude Code chat input: recognized on this machine, proofread by Claude, sent only when you ask.",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "publisher": "local",
   "license": "GPL-3.0",
   "engines": { "vscode": "^1.90.0" },
@@ -16,6 +16,7 @@
         "voiceType.stopPhrase": { "type": "string", "default": "", "description": "Saying this ends the recording and writes the text into the chat without sending it. Empty: only the button does." },
         "voiceType.sendPhrase": { "type": "string", "default": "ارسال کن, ارسال", "description": "Said as a sentence of its own, after a pause: submits the chat input with what was said so far (after 3 seconds) and keeps listening. Comma-separated. Empty: never send." },
         "voiceType.writePhrase": { "type": "string", "default": "send", "description": "Said at the end, before a pause: writes what was said so far into the chat input without sending, and keeps listening. Comma-separated. Empty: off." },
+        "voiceType.recorderPath": { "type": "string", "default": "", "description": "Full path of the recording program (arecord on Linux, sox on macOS and Windows). Empty: found automatically." },
         "voiceType.model": { "type": "string", "default": "haiku", "description": "Model that proofreads the dictated text." }
       }
     },

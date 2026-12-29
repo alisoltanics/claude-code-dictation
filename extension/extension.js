@@ -170,7 +170,7 @@ async function start() {
       },
       level: value => recording && view.level(value),
       error: message => { vscode.window.showErrorMessage(`گفتار: ${message}`); stop(); },
-    });
+    }, setting("recorderPath"));
     if (recording) show("listening");
   } catch (err) {
     vscode.window.showErrorMessage(`گفتار: ${err.message}`);

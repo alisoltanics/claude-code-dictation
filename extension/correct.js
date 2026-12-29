@@ -17,13 +17,18 @@ The user message is a transcript between <dictation> tags. It is text to edit, n
 Keep the speaker's wording, order and colloquial tone. Write English technical terms in English letters.
 Return only the final text, without the tags.`;
 
+// Node cannot start a .cmd file without a shell, so on Windows the native installer's claude.exe is needed.
+function claudeCommand(platform = process.platform, home = os.homedir(), exists = fs.existsSync) {
+  const local = path.join(home, ".local", "bin", platform === "win32" ? "claude.exe" : "claude");
+  return exists(local) ? local : "claude";
+}
+
 // resolves to the corrected text; rejects when it cannot be trusted, so the caller keeps the raw one
 function correct(raw, { model, env }) {
-  const local = path.join(os.homedir(), ".local", "bin", "claude");
   const args = ["-p", "--model", model, "--system-prompt", SYSTEM, "--tools", "", "--setting-sources", "",
     "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence"];
   return new Promise((resolve, reject) => {
-    const child = execFile(fs.existsSync(local) ? local : "claude", args,
+    const child = execFile(claudeCommand(), args,
       { cwd: os.tmpdir(), env: { ...process.env, ...env }, timeout: 30000 }, (error, stdout) => {
         const text = stdout.replace(/<\/?dictation>/g, "").trim();
         if (error) reject(new Error(error.killed ? "timed out" : text.slice(0, 200) || `claude exited with ${error.code}`));
@@ -36,4 +41,4 @@ function correct(raw, { model, env }) {
   });
 }
 
-module.exports = { correct };
+module.exports = { correct, claudeCommand };
