@@ -58,6 +58,7 @@ jobs:
         if: runner.os == 'Windows'
         run: choco install sox.portable -y
       - name: The recorder hears Persian speech
+        timeout-minutes: 4
         run: node test/ci/hear.js built/extension
 
       - name: Claude CLI (macOS)

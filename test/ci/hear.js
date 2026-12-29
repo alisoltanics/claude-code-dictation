@@ -10,18 +10,27 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const play = () => new Promise((resolve, reject) =>
   execFile("sox", [sample, ...speaker], { timeout: 30000 }, error => error ? reject(error) : resolve()));
 
+// says where it is, and gives up by itself if it hangs there
+let stage = "starting the recorder and loading the model";
+const step = next => console.log(`${new Date().toISOString().slice(11, 19)} ${stage = next}`);
+step(stage);
+setTimeout(() => { console.error(`gave up while: ${stage} | loudest level ${loudest.toFixed(2)}`); process.exit(1); }, 120000);
+let loudest = 0;
+
 (async () => {
   const words = [], dictation = new Dictation();
-  let loudest = 0;
   await dictation.start({
     words: text => words.push(text), partial() {}, level: value => loudest = Math.max(loudest, value),
     error: message => { console.error("recorder:", message); process.exit(1); },
   });
+  step("recording");
   await sleep(1500);
   for (let i = 0; i < 3; i++) {
+    step(`playing the sample, ${i + 1} of 3`);
     await play();
     await sleep(1500);
   }
+  step("stopping");
   await dictation.stop();
   dictation.dispose();
   const heard = words.join(" ");
