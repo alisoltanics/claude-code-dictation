@@ -20,3 +20,62 @@ jobs:
       - run: node --test test/platform.test.js
       - run: python -m unittest discover test
       - run: python build.py
+  # What the job above cannot show: the recorder really hears, and voice sending works with this system's
+  # build of Claude Code. The virtual sound card is installed on the temporary CI machine only.
+  real:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            claude: darwin-arm64
+          - os: windows-latest
+            claude: win32-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python build.py
+      - run: python -c "import zipfile; zipfile.ZipFile('voice-type-fa.vsix').extractall('built')"
+
+      - name: Virtual sound card and SoX (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install sox switchaudio-osx blackhole-2ch
+          sudo killall coreaudiod
+          sleep 5
+          SwitchAudioSource -t output -s "BlackHole 2ch"
+          SwitchAudioSource -t input -s "BlackHole 2ch"
+      - name: Virtual sound card (Windows)
+        if: runner.os == 'Windows'
+        uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925
+      - name: SoX (Windows)
+        if: runner.os == 'Windows'
+        run: choco install sox.portable -y
+      - name: The recorder hears Persian speech
+        run: node test/ci/hear.js built/extension
+
+      - name: Claude CLI (macOS)
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: curl -fsSL https://claude.ai/install.sh | bash
+      - name: Claude CLI (Windows)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: powershell
+        run: irm https://claude.ai/install.ps1 | iex
+      - name: The proofreading call
+        if: ${{ !cancelled() }}
+        run: node test/ci/proofread.js
+
+      - name: Voice sending with this system's Claude Code chat
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock playwright@1.57.0
+          npx playwright install chromium
+          python test/ci/claude_chat.py ${{ matrix.claude }} chat
+          node test/ci/paste.js chat
