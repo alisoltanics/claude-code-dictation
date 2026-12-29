@@ -20,7 +20,7 @@ jobs:
       - run: node --test test/platform.test.js
       - run: python -m unittest discover test
       - run: python build.py
-  # What the job above cannot show: the recorder really hears, and voice sending works with this system's
+  # What the job above cannot show: the recorder really hears, and the voice-send patch applies to this system's
   # build of Claude Code. The virtual sound card is installed on the temporary CI machine only.
   real:
     strategy:
@@ -72,7 +72,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: node test/ci/proofread.js
 
-      - name: Voice sending with this system's Claude Code chat
+      - name: The voice-send patch with this system's Claude Code build
         if: ${{ !cancelled() }}
         shell: bash
         run: |

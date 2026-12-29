@@ -8,7 +8,7 @@ Speech recognition runs entirely on your own machine. Only the recognized **text
 
 ![Proofread message counting down before it is sent](docs/voice-sending.png)
 
-**Linux** is what it is used on. **macOS and Windows** support is experimental: it has not been tried on a real machine yet. Reports are welcome.
+**Linux** is what it is used on. **macOS and Windows** support is experimental: it is checked on GitHub's virtual machines, but has not been tried on a real computer yet. Reports are welcome.
 
 > This is an unofficial, personal project. It is not affiliated with or endorsed by Anthropic, Telegram or Microsoft. To support voice sending it modifies a file of the installed Claude Code extension (see [How voice sending works](#how-voice-sending-works)).
 
@@ -308,15 +308,21 @@ If you do not want this, set `voiceType.sendPhrase` to an empty string. Note tha
 ## Limitations and test status
 
 - Persian only. Another language needs another TinyASR model and code changes.
-- macOS and Windows are experimental and untested on real machines. Remote SSH, containers, WSL, VS Code Insiders and VSCodium are untested.
+- macOS and Windows are experimental: tested on virtual machines only, not on real computers. Remote SSH, containers, WSL, VS Code Insiders and VSCodium are untested.
 - A sentence that ends with «سند», «سنت», «سن», "send", "sent", "sand" or "said" followed by a pause is taken as "send": the text is written into the input without that word. Nothing is submitted; type the word back if you meant it.
 - Recognition mistakes happen. Read the text before letting anything important be sent.
 
 Tested: the write and send phrases (including «ارسال کن» said alone), splitting by spoken "send" through the real recognizer with a recorded audio file in place of the microphone, the chat patch against the Claude Code 2.1.358 chat script, pasting the way VS Code does (both Enter settings, pending permission, ordinary paste), voice sending in a real chat with a live microphone, and a fresh download and build.
 
-The tests in `test/` cover which recorder and CLI are used on each system, downloading and unpatching; run them with `node --test test/platform.test.js` and `python3 -m unittest discover test`. A GitHub workflow runs them and a full build on Linux, macOS and Windows. The SoX arguments were checked with a real SoX on Linux.
+The tests in `test/` cover which recorder and CLI are used on each system, downloading and unpatching; run them with `node --test test/platform.test.js` and `python3 -m unittest discover test`. A GitHub workflow runs them and a full build on Linux, macOS and Windows.
 
-Not yet tested: recording, pasting and sending on a real macOS or Windows computer, how reliably «ارسال کن» is recognized from a real voice, the default `haiku` proofreader, and installation on a second computer.
+The workflow also runs the scripts in `test/ci/` on GitHub's macOS (Apple silicon) and Windows (x64) virtual machines:
+
+- **Recording and recognition:** a recording of «سلام» is played into a virtual sound card (BlackHole, VB-CABLE); the extension records it with SoX and recognizes the word.
+- **Proofreading call:** the real Claude CLI gets the Persian prompt and dictation through unchanged and returns the reply. The API behind it is a stand-in, so no model is called.
+- **Voice sending:** the patch applies to that system's latest Claude Code build, and pasting the way VS Code does sends or holds as expected (both Enter settings). This runs in headless Chromium with a stand-in input box, not in VS Code.
+
+Not yet tested: anything on a real macOS or Windows computer (physical microphone, the macOS microphone permission, the VS Code window itself, installing SoX with winget), how reliably «ارسال کن» is recognized from a real voice, the default `haiku` proofreader, and installation on a second computer.
 
 ## License and credits
 
@@ -325,3 +331,4 @@ Not yet tested: recording, pasting and sending on a real macOS or Windows comput
 - Speech recognition: [TinyASR](https://github.com/dkaraush/tinyasr) (GPL-3.0-or-later). It is downloaded by `build.py`, not stored in this repository.
 - Voice activity detection: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 - Font: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) by The Vazirmatn Project Authors, [OFL-1.1](extension/OFL.txt).
+- Test recording: [Fa-سلام.ogg](test/ci/SAMPLE.md) by Diako1971, Wikimedia Commons, CC BY-SA 4.0.
