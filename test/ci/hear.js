@@ -4,6 +4,8 @@ const { execFile } = require("child_process");
 const path = require("path");
 const { Dictation, recorder } = require(path.resolve(process.argv[2], "dictation.js"));
 
+const { download } = require(path.resolve(process.argv[2], "models.js"));
+
 const sample = path.join(__dirname, "salam.ogg");
 const speaker = process.platform === "win32" ? ["-t", "waveaudio", "default"] : ["-d"];
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -18,11 +20,12 @@ setTimeout(() => { console.error(`gave up while: ${stage} | loudest level ${loud
 let loudest = 0;
 
 (async () => {
+  await download(path.resolve(process.argv[2]), "fa.tzf");
   const words = [], dictation = new Dictation();
   await dictation.start({
     words: text => words.push(text), partial() {}, level: value => loudest = Math.max(loudest, value),
     error: message => { console.error("recorder:", message); process.exit(1); },
-  });
+  }, { language: "fa" });
   step("recording");
   await sleep(1500);
   for (let i = 0; i < 3; i++) {

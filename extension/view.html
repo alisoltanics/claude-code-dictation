@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; font-src {csp}">
@@ -9,24 +9,32 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; padding: 0; overflow: hidden; color: var(--vscode-foreground);
-  font: 14px/1.9 Vazir, system-ui, sans-serif; }
+  font: 14px/1.9 var(--vscode-font-family), Vazir, system-ui, sans-serif; }
+html[lang=fa] body { font-family: Vazir, system-ui, sans-serif; }
 [hidden] { display: none !important; }
-.bar { display: flex; align-items: center; gap: 14px; padding: 8px 20px; border-bottom: 1px solid var(--vscode-widget-border, #8883); }
-.state { display: flex; align-items: center; gap: 8px; min-width: 150px; font-weight: 700; font-size: 13px; }
+.bar { flex-wrap: wrap; display: flex; align-items: center; gap: 10px; padding: 8px 20px; border-bottom: 1px solid var(--vscode-widget-border, #8883); }
+.state { display: flex; align-items: center; gap: 8px; min-width: 96px; font-weight: 700; font-size: 13px; }
 .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--vscode-descriptionForeground); flex: none; }
 [data-state=listening] .dot { background: #e5646e; animation: ring 1.6s ease-out infinite; }
 [data-state=loading] .dot, [data-state=correcting] .dot { background: var(--vscode-progressBar-background, #3794ff); animation: blink 1s ease-in-out infinite; }
 [data-state=done] .dot { background: #5fbf7f; }
 [data-state=countdown] .dot { background: #e2b341; animation: blink 1s ease-in-out infinite; }
 .time { min-width: 46px; font-size: 13px; color: var(--vscode-descriptionForeground); }
-canvas { flex: 1; min-width: 60px; height: 30px; direction: ltr; }
-button { font: inherit; font-size: 13px; line-height: 1.6; border: 1px solid transparent; border-radius: 6px; padding: 4px 16px; cursor: pointer;
+canvas { flex: 1; min-width: 40px; width: 0; height: 30px; direction: ltr; }
+button { font: inherit; font-size: 13px; line-height: 1.6; border: 1px solid transparent; border-radius: 6px; padding: 4px 14px; cursor: pointer;
   display: flex; align-items: center; gap: 8px; white-space: nowrap; }
 button:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
 .primary { background: var(--vscode-button-background); color: var(--vscode-button-foreground); }
 .primary:hover { background: var(--vscode-button-hoverBackground); }
 .quiet { background: transparent; color: var(--vscode-descriptionForeground); border-color: var(--vscode-widget-border, #8885); }
 .quiet:hover { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
+#download:empty { display: none; }
+select { max-width: 132px; font: inherit; font-size: 12px; line-height: 1.6; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  color: var(--vscode-dropdown-foreground, var(--vscode-foreground)); background: var(--vscode-dropdown-background, transparent);
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-widget-border, #8885)); }
+select:focus-visible { outline: 1px solid var(--vscode-focusBorder); outline-offset: 2px; }
+.icon { padding: 4px 10px; font-weight: 700; }
+.icon[aria-pressed=true] { color: var(--vscode-foreground); background: var(--vscode-toolbar-hoverBackground); }
 .square { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
 main { flex: 1; overflow-y: auto; padding: 12px 20px 16px; }
 .text { max-width: 78ch; font-size: 16px; line-height: 2.1; white-space: pre-wrap; unicode-bidi: plaintext; text-align: start; overflow-wrap: anywhere; }
@@ -39,9 +47,10 @@ main { flex: 1; overflow-y: auto; padding: 12px 20px 16px; }
 .out .text { font-size: 14px; }
 .out-head { display: flex; align-items: center; gap: 12px; font-size: 12px; color: var(--vscode-descriptionForeground); }
 .out[data-phase=correcting] .text { animation: blink 1.4s ease-in-out infinite; }
-.guide { display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 3px 14px; padding: 6px 20px 8px; font-size: 12px; line-height: 1.8;
+.guide { position: relative; display: grid; grid-template-columns: max-content 1fr; align-items: center; gap: 3px 14px; padding: 6px 20px 8px; padding-inline-end: 56px; font-size: 12px; line-height: 1.8;
   color: var(--vscode-descriptionForeground); border-top: 1px solid var(--vscode-widget-border, #8883); }
 .guide[hidden] { display: none; }
+.close { position: absolute; inset-block-start: 6px; inset-inline-end: 20px; border: 0; padding: 0 8px; font-size: 18px; }
 .keys { display: flex; align-items: center; gap: 6px; }
 .key { min-width: 30px; padding: 0 10px; text-align: center; font-weight: 700; color: var(--vscode-foreground); border: 1px solid var(--vscode-widget-border, #8886);
   border-bottom-width: 2px; border-radius: 6px; background: var(--vscode-toolbar-hoverBackground, #8882); }
@@ -54,28 +63,29 @@ main { flex: 1; overflow-y: auto; padding: 12px 20px 16px; }
 <body data-state="idle">
   <div class="bar">
     <div class="state"><span class="dot"></span><span id="title" role="status"></span></div>
+    <select id="speech"></select>
+    <select id="filter"><option value="off"></option><option value="medium"></option><option value="strict"></option></select>
+    <span class="time" id="download" role="status"></span>
     <span class="time" id="time"></span>
     <canvas id="wave" aria-hidden="true"></canvas>
-    <button class="quiet" id="cancel">انصراف</button>
+    <button class="quiet" id="cancel"></button>
     <button class="primary" id="main"></button>
+    <button class="quiet icon" id="help">?</button>
   </div>
   <main id="scroll">
     <section class="out" id="out" hidden>
-      <div class="out-head"><span id="outTitle" role="status"></span><button class="quiet" id="hold">نفرست</button></div>
+      <div class="out-head"><span id="outTitle" role="status"></span><button class="quiet" id="hold"></button></div>
       <p class="text" id="outText"></p>
     </section>
     <p class="text" id="text"></p>
     <p class="hint" id="hint"></p>
   </main>
-  <footer class="guide" id="guide" aria-label="راهنما"></footer>
+  <footer class="guide" id="guide"></footer>
 <script nonce="{nonce}">
 const api = acquireVsCodeApi(), $ = id => document.getElementById(id);
-const TITLES = { idle: "آماده", loading: "در حال آماده‌سازی", listening: "دارم گوش می‌دم" };
-const OUT = { correcting: "دارم تصحیح می‌کنم", sent: "ارسال شد", written: "تو کادر چت نوشته شد" };
-const HINTS = { idle: "دکمه رو بزنید یا Ctrl+Alt+M و حرف بزنید.", loading: "می‌تونید از همین حالا حرف بزنید.",
-  listening: "حرف بزنید. متن همین‌جا میاد." };
+let shownLanguages = "";
 let view = { state: "idle", text: "", partial: "" }, levels = [];
-const fa = n => n.toLocaleString("fa-IR", { minimumIntegerDigits: 2 });
+const number = (n, digits = 1) => n.toLocaleString(view.ui.locale, { minimumIntegerDigits: digits });
 
 function draw() {
   const canvas = $("wave"), ratio = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
@@ -92,13 +102,14 @@ function draw() {
 }
 function clock() {
   const s = view.started && view.state === "listening" ? Math.floor((Date.now() - view.started) / 1000) : null;
-  if (s !== null) $("time").textContent = `${fa(Math.floor(s / 60))}:${fa(s % 60)}`;
+  if (s !== null) $("time").textContent = `${number(Math.floor(s / 60), 2)}:${number(s % 60, 2)}`;
   else if (view.state === "idle") $("time").textContent = "";
 }
 function counting() {
   const out = view.out;
   if (out?.phase === "countdown") {
-    $("outTitle").textContent = `ارسال تا ${Math.max(1, Math.ceil((out.until - Date.now()) / 1000)).toLocaleString("fa-IR")} ثانیه`;
+    const seconds = number(Math.max(1, Math.ceil((out.until - Date.now()) / 1000)));
+    $("outTitle").textContent = view.ui.sendingIn.replace("{seconds}", seconds);
   }
 }
 // the message on its way to the chat, with what proofreading changed marked
@@ -107,7 +118,7 @@ function renderOut() {
   box.hidden = !out;
   if (!out) return;
   box.dataset.phase = out.phase;
-  $("outTitle").textContent = OUT[out.phase] || "";
+  $("outTitle").textContent = view.ui[out.phase] || "";
   $("hold").hidden = out.phase !== "countdown";
   const said = out.raw === undefined ? null : new Set(out.raw.split(/\s+/));
   $("outText").replaceChildren(...out.text.split(/(\s+)/).map(part => {
@@ -120,51 +131,71 @@ function renderOut() {
 // what can be said or pressed, and what each does: the keys on one side, the effect on the other
 function guide() {
   const make = (cls, text) => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+  const ui = view.ui;
+  // a phrase may be in another language than the interface
+  const cap = key => Object.assign(make("key", key), { dir: "auto" });
   const list = phrases => (phrases || "").split(/[,،]/).map(p => p.trim()).filter(Boolean);
   const rows = [];
   const row = (keys, does) => {
     const group = make("keys", "");
-    group.append(...keys.flatMap((key, i) => i ? [make("does", "یا"), make("key", key)] : [make("key", key)]));
+    group.append(...keys.flatMap((key, i) => i ? [make("does", ui.or), cap(key)] : [cap(key)]));
     rows.push(group, make("does", does));
   };
   const send = list(view.sendPhrase), write = list(view.writePhrase), stop = list(view.phrase);
-  if (write.length) row(write, "بعد از یه مکث، تنها بگید: فقط تو کادر چت نوشته می‌شه، ارسال نمی‌شه و ضبط ادامه داره.");
-  if (send.length) {
-    row(send, view.canSend === false
-      ? "ارسال صوتی هنوز فعال نیست؛ یه بار «Developer: Reload Window» بزنید."
-      : "بعد از یه مکث، تنها بگید: بعد از ۳ ثانیه ارسال می‌شه و ضبط ادامه داره.");
-  }
-  if (stop.length) row(stop, "بگید: ضبط تموم می‌شه و متن فقط تو کادر نوشته می‌شه.");
-  row(["تموم شد"], "ضبط تموم می‌شه و بقیه‌ی متن فقط تو کادر نوشته می‌شه.");
-  if (send.length) row(["نفرست", "Esc"], "فقط وقت شمارش: متن نوشته می‌شه ولی ارسال نمی‌شه.");
-  $("guide").replaceChildren(...rows);
+  if (write.length) row(write, ui.guideWrite);
+  if (send.length) row(send, view.canSend === false ? ui.guideSendOff : ui.guideSend);
+  if (stop.length) row(stop, ui.guideStop);
+  row([ui.done], ui.guideDone);
+  if (send.length) row([ui.dontSend, "Esc"], ui.guideHold);
+  const button = Object.assign(document.createElement("button"), { className: "quiet close", textContent: "×", title: ui.guideHide, ariaLabel: ui.guideHide });
+  button.onclick = () => api.postMessage("guide");
+  $("guide").replaceChildren(...rows, button);
   // while a message is on its way, the room belongs to it and to its stop button
-  $("guide").hidden = ["correcting", "countdown"].includes(view.out?.phase);
+  $("guide").hidden = view.showGuide === false || ["correcting", "countdown"].includes(view.out?.phase);
 }
 function render() {
-  const { state, text, partial } = view, recording = state === "loading" || state === "listening";
+  const { state, text, partial, ui } = view, recording = state === "loading" || state === "listening";
+  if (!ui) return;  // nothing to say before the extension has sent the texts
+  Object.assign(document.documentElement, { lang: ui.lang, dir: ui.dir });
+  $("cancel").textContent = ui.cancel;
+  $("hold").textContent = ui.dontSend;
+  $("guide").setAttribute("aria-label", ui.guide);
   document.body.dataset.state = state;
-  $("title").textContent = TITLES[state];
+  const list = JSON.stringify(view.languages);
+  if (list !== shownLanguages) {  // only when it changed, so an open list stays open
+    shownLanguages = list;
+    $("speech").replaceChildren(...view.languages.map(l => new Option(l.label, l.code)));
+  }
+  Object.assign($("speech"), { value: view.speech, title: ui.speechLanguage, ariaLabel: ui.speechLanguage });
+  [...$("filter").options].forEach(option => option.textContent = { off: ui.filterOff, medium: ui.filterMedium, strict: ui.filterStrict }[option.value]);
+  Object.assign($("filter"), { value: view.filter, title: ui.filterHelp, ariaLabel: ui.filterHelp });
+  $("download").textContent = view.download ? `↓ ${view.download}` : "";
+  $("title").textContent = { idle: ui.ready, loading: ui.loading, listening: ui.listening }[state];
   renderOut();
   counting();
   const live = document.createElement("span");
   live.className = "partial";
   live.textContent = partial ? (text ? " " : "") + partial : "";
   $("text").replaceChildren(text, live);
-  $("hint").textContent = $("text").textContent || view.out ? "" : HINTS[state];
+  $("hint").textContent = $("text").textContent || view.out ? "" : { idle: ui.hintIdle, loading: ui.hintLoading, listening: ui.hintListening }[state];
   guide();
+  const open = view.showGuide !== false, label = open ? ui.guideHide : ui.guideShow;
+  Object.assign($("help"), { title: label, ariaLabel: label, ariaPressed: String(open) });
   $("wave").style.visibility = $("time").style.visibility = state === "listening" ? "visible" : "hidden";
   $("cancel").hidden = !recording;
   $("main").replaceChildren();
-  if (recording) $("main").append(Object.assign(document.createElement("span"), { className: "square" }), "تموم شد");
-  else $("main").append("شروع ضبط");
+  if (recording) $("main").append(Object.assign(document.createElement("span"), { className: "square" }), ui.done);
+  else $("main").append(ui.start);
   $("scroll").scrollTop = $("scroll").scrollHeight;
   clock(); draw();
 }
 $("main").onclick = () => api.postMessage(view.state === "loading" || view.state === "listening" ? "stop" : "start");
+$("speech").onchange = ev => api.postMessage(`speech:${ev.target.value}`);
+$("filter").onchange = ev => api.postMessage(`filter:${ev.target.value}`);
+$("help").onclick = () => api.postMessage("guide");
 $("hold").onclick = () => api.postMessage("hold");
 $("cancel").onclick = () => api.postMessage("cancel");
-addEventListener("keydown", ev => { if (ev.key === "Escape") api.postMessage(view.out?.phase === "countdown" ? "hold" : "cancel"); });
+addEventListener("keydown", ev => { if (ev.key === "Escape" && ev.target.tagName !== "SELECT") api.postMessage(view.out?.phase === "countdown" ? "hold" : "cancel"); });
 addEventListener("message", ({ data }) => {
   if (data.level !== undefined) { levels.push(data.level); levels = levels.slice(-600); draw(); return; }
   if (data.state === "loading") levels = [];

@@ -15,6 +15,7 @@ class View {
   resolveWebviewView(view) {
     this.view = view;
     const { webview } = view, root = this.context.extensionUri;
+    view.title = this.title;
     webview.options = { enableScripts: true, localResourceRoots: [root] };
     const uri = name => webview.asWebviewUri(vscode.Uri.joinPath(root, name)).toString();
     const values = {
@@ -24,6 +25,11 @@ class View {
     webview.html = fs.readFileSync(path.join(__dirname, "view.html"), "utf8").replace(/\{(\w+)\}/g, (all, key) => values[key] ?? all);
     webview.onDidReceiveMessage(message => message === "ready" ? webview.postMessage(this.data) : this.onCommand(message));
     view.onDidDispose(() => { this.view = null; });
+  }
+
+  retitle(title) {
+    this.title = title;
+    if (this.view) this.view.title = title;
   }
 
   // opens the panel without taking the cursor away from where you are

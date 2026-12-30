@@ -1,4 +1,4 @@
-"""Download what is needed and pack the VS Code extension:  python3 build.py  ->  voice-type-fa.vsix
+"""Download what is needed and pack the VS Code extension:  python3 build.py  ->  claude-code-dictation.vsix
 python3 build.py --unpatch  takes voice sending out of the Claude Code chat again."""
 import hashlib
 import json
@@ -11,13 +11,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VENDOR = ROOT / "vendor"
-# the speech engine and Persian model of TinyASR, pinned to one commit and checked by SHA-256
+# the speech engine of TinyASR and the voice activity detector, pinned to one commit and checked by SHA-256;
+# the speech models of the same commit are downloaded by the extension (extension/models.js)
 TINYASR = "https://raw.githubusercontent.com/dkaraush/tinyasr/39021c5372df3d311c9968583c60331e03ab097b/"
 FILES = {
     "web/index.html": "ed6e450e398b54a6d4623009594462b55dc7c5877a68630feaeb83892aff1929",
     "web/tinyasr.wasm": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
     "web/tinyasr-relaxed.wasm": "02f5b68c069a71596817992adfdfeb1657e979b39fdb9463c48ecbef7acf1e1d",
-    "models/fa.tzf.gz": "aaec798b1752cac92070a21f76ade1eb5773d118990345006f92891978a81514",
     "models/silero_vad.onnx.gz": "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
 }
 ASSETS = [name for name in FILES if name != "web/index.html"]  # the page only provides the worker code
@@ -69,7 +69,8 @@ def unpatch(home=None):
         if at >= 0:
             script.write_bytes(data[:at])
             print(f"voice sending removed from {script}")
-    (home / ".config/voice-type-fa/token").unlink(missing_ok=True)
+    for name in ("claude-code-dictation", "voice-type-fa"):  # the second is the name before 0.9
+        (home / ".config" / name / "token").unlink(missing_ok=True)
 
 
 def worker_source():

@@ -17,7 +17,7 @@ class Unpatch(unittest.TestCase):
             script.parent.mkdir(parents=True)
             original = b"const chat = 1;\r\nrender();"
             script.write_bytes(original + b"\n/* voice-send */\n;(function(){})();\n")
-            token = home / ".config/voice-type-fa/token"
+            token = home / ".config/claude-code-dictation/token"
             token.parent.mkdir(parents=True)
             token.write_text("secret")
             build.unpatch(home)

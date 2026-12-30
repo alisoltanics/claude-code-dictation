@@ -42,7 +42,7 @@ server.listen(0, "127.0.0.1", async () => {
     console.log("claude CLI:", claudeCommand());
     const env = { ANTHROPIC_BASE_URL: `http://127.0.0.1:${server.address().port}`, ANTHROPIC_API_KEY: "test",
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1" };
-    assert.strictEqual(await correct("سلام دنیا", { model: "haiku", env }), REPLY);
+    assert.strictEqual(await correct("سلام دنیا", { model: "haiku", env, language: "fa" }), REPLY);
     const request = requests.find(r => JSON.stringify(r.messages).includes("<dictation>"));
     const system = [request.system].flat().map(block => block.text ?? block).join("\n");
     assert.ok(system.includes("You turn Persian speech-recognition output"), "the system prompt is missing");

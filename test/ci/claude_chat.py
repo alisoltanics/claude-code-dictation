@@ -9,7 +9,7 @@ from pathlib import Path
 
 
 def get(url):
-    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "persian-voice-ci"}), timeout=300) as response:
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "claude-code-dictation-ci"}), timeout=300) as response:
         return response.read()
 
 

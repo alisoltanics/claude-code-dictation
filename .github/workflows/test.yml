@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: node --test test/platform.test.js
+      - run: node --test test/platform.test.js test/languages.test.js test/audio.test.js
       - run: python -m unittest discover test
       - run: python build.py
   # What the job above cannot show: the recorder really hears, and the voice-send patch applies to this system's
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python build.py
-      - run: python -c "import zipfile; zipfile.ZipFile('voice-type-fa.vsix').extractall('built')"
+      - run: python -c "import zipfile; zipfile.ZipFile('claude-code-dictation.vsix').extractall('built')"
 
       - name: Virtual sound card and SoX (macOS)
         if: runner.os == 'macOS'

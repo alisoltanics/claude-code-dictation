@@ -10,7 +10,7 @@ const START = "\n/* voice-send */";
 
 // An invisible secret made once on this machine: only text ending with it is sent, never an ordinary paste.
 function token() {
-  const file = path.join(os.homedir(), ".config", "voice-type-fa", "token");
+  const file = path.join(os.homedir(), ".config", "claude-code-dictation", "token");
   try { return fs.readFileSync(file, "utf8").trim(); } catch {}
   const value = [...crypto.randomBytes(8)].map(b => b.toString(2).padStart(8, "0")).join("").replace(/0/g, "\u2063").replace(/1/g, "\u2064");
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });

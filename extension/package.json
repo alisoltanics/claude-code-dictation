@@ -1,8 +1,8 @@
 {
-  "name": "voice-type-fa",
-  "displayName": "گفتار به چت Claude",
-  "description": "Persian dictation into the Claude Code chat input: recognized on this machine, proofread by Claude, sent only when you ask.",
-  "version": "0.8.0",
+  "name": "claude-code-dictation",
+  "displayName": "Claude Code Dictation",
+  "description": "Voice typing for the Claude Code chat: recognized on this machine, proofread by Claude, sent only when you ask. Many languages, offline.",
+  "version": "0.9.0",
   "publisher": "local",
   "license": "GPL-3.0",
   "engines": { "vscode": "^1.90.0" },
@@ -11,22 +11,26 @@
   "activationEvents": ["onStartupFinished"],
   "contributes": {
     "configuration": {
-      "title": "Voice typing",
+      "title": "Claude Code Dictation",
       "properties": {
+        "voiceType.speechLanguage": { "type": "string", "default": "en", "enum": ["en","fa","af","sq","am","ar","ar-DZ","ar-EG","ar-Gulf","ar-IQ","ar-Levantine","ar-LY","ar-MR","ar-MA","ar-SD","ar-TN","ar-YE","hy","as","az","bn","ba","be","bs","bg","my","yue","zh-Hans","zh-Hant","hr","cs","da","nl","et","fi","fr","ka","de","el","gu","he","hi","hi-Deva","hu","is","id","it","ja","ja-Hira","ja-Kana","kn","kk","km","ko","ku-Kurmanji","ku-Sorani","ky","lo","lv","lt","mk","ms","ml","mr","mr-Deva","mn","no-Bokmål","no-Nynorsk","or","pl","pt","pa","ro","ru","sr","sr_latn","si","sk","sl","es","sv","tg","ta","tt","te","th","tr","tk","uk","ur","uz-Cyrl","uz-Latin-Russian","uz-Latn","vi"], "enumItemLabels": ["English","Persian - فارسی","Afrikaans","Albanian - Shqip","Amharic - አማርኛ","Arabic - العربية","Arabic (Algeria) - العربية","Arabic (Egypt) - العربية","Arabic (Gulf) - العربية","Arabic (Iraq) - العربية","Arabic (Levantine) - العربية","Arabic (Libya) - العربية","Arabic (Mauritania) - العربية","Arabic (Morocco) - العربية","Arabic (Sudan) - العربية","Arabic (Tunisia) - العربية","Arabic (Yemen) - العربية","Armenian - Հայերեն","Assamese - অসমীয়া","Azerbaijani - Azərbaycan dili","Bangla - বাংলা","Bashkir - Башҡортса","Belarusian - Беларуская","Bosnian - Bosanski","Bulgarian - Български","Burmese","Cantonese - 廣東話","Chinese (Simplified) - 中文","Chinese (Traditional) - 中文","Croatian - Hrvatski","Czech - Čeština","Danish","Dutch","Estonian - Eesti","Finnish - Suomi","French - Français","Georgian - ქართული","German - Deutsch","Greek - Ελληνικά","Gujarati - ગુજરાતી","Hebrew","Hindi - हिन्दी","Hindi (Devanagari) - हिन्दी","Hungarian - Magyar","Icelandic","Indonesian - Bahasa Indonesia","Italian - Italiano","Japanese","Japanese (Hiragana)","Japanese (Katakana)","Kannada - ಕನ್ನಡ","Kazakh","Khmer - ខ្មែរ","Korean","Kurdish (Kurmanji) - Kurdî","Kurdish (Sorani) - Kurdî","Kyrgyz","Lao","Latvian - Latviešu","Lithuanian - Lietuvių","Macedonian - Македонски","Malay - Bahasa Melayu","Malayalam - മലയാളം","Marathi - मराठी","Marathi (Devanagari) - मराठी","Mongolian - Монгол","Norwegian (Bokmål)","Norwegian (Nynorsk)","Odia - ଓଡ଼ିଆ","Polish - Polski","Portuguese - Português","Punjabi - ਪੰਜਾਬੀ","Romanian - Română","Russian - Русский","Serbian - Српски","Serbian (Latn) - Српски","Sinhala - සිංහල","Slovak - Slovenčina","Slovenian - Slovenščina","Spanish - Español","Swedish","Tajik - Тоҷикӣ","Tamil - தமிழ்","Tatar - Татарча","Telugu - తెలుగు","Thai","Turkish - Türkçe","Turkmen - Türkmençe","Ukrainian - Українська","Urdu - اردو","Uzbek (Cyrillic) - Oʻzbekcha","Uzbek (Latin, Russian) - Oʻzbekcha","Uzbek (Latin) - Oʻzbekcha","Vietnamese"], "description": "The language you speak. Also in the panel, next to the state." },
+        "voiceType.displayLanguage": { "type": "string", "default": "en", "enum": ["en", "fa"], "enumItemLabels": ["English", "فارسی"], "description": "The language of the buttons, messages and panel." },
         "voiceType.stopPhrase": { "type": "string", "default": "", "description": "Saying this ends the recording and writes the text into the chat without sending it. Empty: only the button does." },
-        "voiceType.sendPhrase": { "type": "string", "default": "ارسال کن, ارسال", "description": "Said as a sentence of its own, after a pause: submits the chat input with what was said so far (after 3 seconds) and keeps listening. Comma-separated. Empty: never send." },
-        "voiceType.writePhrase": { "type": "string", "default": "send", "description": "Said at the end, before a pause: writes what was said so far into the chat input without sending, and keeps listening. Comma-separated. Empty: off." },
+        "voiceType.sendPhrase": { "type": "string", "default": "default", "description": "Said as a sentence of its own, after a pause: submits the chat input with what was said so far (after 3 seconds) and keeps listening. Comma-separated. \"default\": submit in English, ارسال کن or ارسال in Persian. Empty: never send." },
+        "voiceType.writePhrase": { "type": "string", "default": "default", "description": "Said at the end, before a pause: writes what was said so far into the chat input without sending, and keeps listening. Comma-separated. \"default\": send. Empty: off." },
+        "voiceType.noiseFilter": { "type": "string", "default": "off", "enum": ["off", "medium", "strict"], "enumDescriptions": ["Everything the microphone hears.", "Mutes what is much quieter than the voice closest to the microphone.", "The same, muting more. Speak close to the microphone."], "description": "For noisy places. It works by loudness: someone talking at the same moment as you is not separated from you." },
+        "voiceType.showGuide": { "type": "boolean", "default": true, "description": "Show the guide at the bottom of the panel: what you can say or press. The panel's ? button changes it too." },
         "voiceType.recorderPath": { "type": "string", "default": "", "description": "Full path of the recording program (arecord on Linux, sox on macOS and Windows). Empty: found automatically." },
         "voiceType.model": { "type": "string", "default": "haiku", "description": "Model that proofreads the dictated text." }
       }
     },
-    "viewsContainers": { "panel": [{ "id": "voiceType", "title": "گفتار", "icon": "$(mic)" }] },
-    "views": { "voiceType": [{ "type": "webview", "id": "voiceType.view", "name": "گفتار", "icon": "$(mic)" }] },
+    "viewsContainers": { "panel": [{ "id": "voiceType", "title": "Dictation", "icon": "$(mic)" }] },
+    "views": { "voiceType": [{ "type": "webview", "id": "voiceType.view", "name": "Dictation", "icon": "$(mic)" }] },
     "commands": [
-      { "command": "voiceType.start", "title": "گفتار: شروع ضبط", "icon": "$(mic)" },
-      { "command": "voiceType.stop", "title": "گفتار: توقف ضبط", "icon": "$(debug-stop)" },
-      { "command": "voiceType.cancel", "title": "گفتار: انصراف" },
-      { "command": "voiceType.hold", "title": "گفتار: نفرست" }
+      { "command": "voiceType.start", "title": "Dictation: Start recording", "icon": "$(mic)" },
+      { "command": "voiceType.stop", "title": "Dictation: Stop recording", "icon": "$(debug-stop)" },
+      { "command": "voiceType.cancel", "title": "Dictation: Cancel" },
+      { "command": "voiceType.hold", "title": "Dictation: Don't send" }
     ],
     "menus": {
       "view/title": [
