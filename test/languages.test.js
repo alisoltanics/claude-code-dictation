@@ -1,6 +1,8 @@
 // Speech languages, spoken phrases and the texts of the interface. Run: node --test test/*.test.js
 const test = require("node:test");
 const assert = require("node:assert");
+const fs = require("fs");
+const path = require("path");
 const { SPEECH, speechOf, phrasesOf, phraseAtEnd } = require("../extension/speech");
 const { STRINGS, stringsOf, fill } = require("../extension/strings");
 const { systemPrompt } = require("../extension/correct");
@@ -81,4 +83,12 @@ test("every speech language has a proofreading prompt that names it", () => {
   assert.match(systemPrompt("de"), /German speech-recognition output/);
   assert.match(systemPrompt("zh-Hant"), /Chinese \(Traditional\) speech-recognition output/);
   for (const code of Object.keys(SPEECH)) assert.ok(systemPrompt(code).includes("<dictation>"), code);
+});
+
+test("the panel shows right-to-left text from the right, also when it starts with an English word", () => {
+  const panel = fs.readFileSync(path.join(__dirname, "..", "extension", "view.html"), "utf8");
+  const directionOf = eval(panel.match(/const directionOf = (.*);/)[1]);
+  assert.strictEqual(directionOf("reload رو بزن"), "rtl");
+  assert.strictEqual(directionOf("שלום"), "rtl");
+  assert.strictEqual(directionOf("Reload the service."), "ltr");
 });
